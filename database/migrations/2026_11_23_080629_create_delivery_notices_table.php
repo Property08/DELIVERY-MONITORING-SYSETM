@@ -1,0 +1,34 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('delivery_notices', function (Blueprint $table) {
+            $table->id();
+
+            $table->foreignId('delivery_id')
+                ->constrained('deliveries')
+                ->cascadeOnDelete();
+
+            $table->string('document_number');
+            $table->date('document_date');
+
+            $table->string('original_name')->nullable();
+            $table->string('file_path')->nullable();
+
+            $table->text('remarks')->nullable();
+
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('delivery_notices');
+    }
+};
