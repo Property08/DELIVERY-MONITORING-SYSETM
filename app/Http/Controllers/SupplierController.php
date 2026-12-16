@@ -10,13 +10,13 @@ class SupplierController extends Controller
 {
     /*
     |--------------------------------------------------------------------------
-    | DISPLAY SUPPLIERS
+    | SHARED SEARCH QUERY (used by index + live search)
     |--------------------------------------------------------------------------
     */
 
-    public function index(Request $request)
+    private function searchSuppliers(Request $request): array
     {
-        $search = trim($request->input('search', ''));
+        $search = trim((string) $request->input('search', ''));
 
         $suppliers = Supplier::query()
             ->when($search !== '', function ($query) use ($search) {
@@ -33,14 +33,100 @@ class SupplierController extends Controller
                 });
 
             })
-            ->orderByDesc('id')
+            ->orderBy('supplier_name')   // A-Z (alphabetical)
+            ->orderBy('id')              // para stable ang pagination kung pareho ang pangalan
             ->paginate(10)
             ->withQueryString();
+
+        return [$suppliers, $search];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DISPLAY SUPPLIERS
+    |--------------------------------------------------------------------------
+    */
+
+    public function index(Request $request)
+    {
+        [$suppliers, $search] = $this->searchSuppliers($request);
 
         return view('suppliers.index', compact(
             'suppliers',
             'search'
         ));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | LIVE SEARCH (AJAX) - returns only the table + pagination HTML
+    | Auto-search habang nagta-type sa Suppliers page.
+    |--------------------------------------------------------------------------
+    */
+
+    public function search(Request $request)
+    {
+        [$suppliers, $search] = $this->searchSuppliers($request);
+
+        // pagination links should point to the normal index page
+        $suppliers->withPath(route('suppliers.index'));
+
+        return response()->json([
+            'html'   => view('suppliers._table', compact('suppliers', 'search'))->render(),
+            'total'  => $suppliers->total(),
+            'search' => $search,
+        ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | LIVE CHECK: IS THE SUPPLIER ALREADY REGISTERED?
+    | Used by the supplier form (auto-search while typing).
+    | Returns JSON: { matches: [ {...}, ... ] }
+    |--------------------------------------------------------------------------
+    */
+
+    public function check(Request $request)
+    {
+        $name   = trim((string) $request->query('name', ''));
+        $tin    = trim((string) $request->query('tin', ''));
+        $ignore = $request->query('ignore');
+
+        if ($name === '' && $tin === '') {
+            return response()->json(['matches' => []]);
+        }
+
+        $matches = Supplier::query()
+            ->when($ignore, fn ($query) => $query->where('id', '!=', $ignore))
+            ->where(function ($query) use ($name, $tin) {
+
+                if ($name !== '') {
+                    $query->where('supplier_name', 'like', "%{$name}%");
+                }
+
+                if ($tin !== '') {
+                    $query->orWhere('tin', $tin);
+                }
+
+            })
+            ->orderBy('supplier_name')
+            ->limit(5)
+            ->get()
+            ->map(function ($supplier) use ($name, $tin) {
+                return [
+                    'id'            => $supplier->id,
+                    'supplier_name' => $supplier->supplier_name,
+                    'tin'           => $supplier->tin,
+                    'address'       => $supplier->address,
+                    'exact_name'    => $name !== ''
+                        && mb_strtolower(trim($supplier->supplier_name)) === mb_strtolower($name),
+                    'exact_tin'     => $tin !== '' && $supplier->tin === $tin,
+                    'edit_url'      => route('suppliers.edit', $supplier),
+                ];
+            })
+            ->values();
+
+        return response()->json(['matches' => $matches]);
     }
 
     /*

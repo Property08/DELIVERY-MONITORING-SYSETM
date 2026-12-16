@@ -378,6 +378,15 @@ Route::delete('/deliveries/{delivery}/dvs/{dv}', [DisbursementVoucherController:
 // SUPPLIER MANAGEMENT
 // ======================================================
 
+// LIVE CHECK (auto-search kung registered na ang supplier)
+// DAPAT NASA ITAAS NG Route::resource('suppliers')
+Route::get('/suppliers/check', [SupplierController::class, 'check'])
+    ->name('suppliers.check');
+
+// LIVE SEARCH (auto-filter ng supplier list habang nagta-type)
+Route::get('/suppliers/search', [SupplierController::class, 'search'])
+    ->name('suppliers.search');
+
 Route::resource('suppliers', SupplierController::class)
     ->except(['show']);
 

@@ -165,6 +165,8 @@
         white-space: nowrap;
     }
 
+    .sp-clear[hidden] { display: none; }
+
     .sp-clear:hover { color: #0A2540; text-decoration: underline; }
 
     .sp-count {
@@ -173,6 +175,10 @@
     }
 
     .sp-count strong { color: #0A2540; }
+
+    /* live search loading state */
+    #spResults { transition: opacity .15s; }
+    #spResults.loading { opacity: .45; pointer-events: none; }
 
     /* ---------- Table ---------- */
     .sp-table-wrap {
@@ -475,7 +481,7 @@
         {{-- Toolbar --}}
         <div class="sp-toolbar">
 
-            <form method="GET" action="{{ route('suppliers.index') }}" class="sp-search">
+            <form method="GET" action="{{ route('suppliers.index') }}" class="sp-search" id="spSearchForm" role="search">
                 <div class="sp-search-field">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                         <circle cx="11" cy="11" r="7"/>
@@ -484,21 +490,24 @@
 
                     <input
                         type="text"
+                        id="spSearchInput"
                         name="search"
                         value="{{ $search }}"
                         placeholder="Search name, TIN, or address"
                         aria-label="Search suppliers"
+                        autocomplete="off"
                     >
                 </div>
 
                 <button type="submit">Search</button>
 
-                @if($search)
-                    <a href="{{ route('suppliers.index') }}" class="sp-clear">Clear</a>
-                @endif
+                <a href="{{ route('suppliers.index') }}"
+                   class="sp-clear"
+                   id="spClearLink"
+                   @if(!$search) hidden @endif>Clear</a>
             </form>
 
-            <div class="sp-count">
+            <div class="sp-count" id="spCount">
                 <strong>{{ $suppliers->total() }}</strong>
                 {{ \Illuminate\Support\Str::plural('supplier', $suppliers->total()) }}
 
@@ -509,174 +518,10 @@
 
         </div>
 
-        {{-- Table --}}
-        <div class="sp-table-wrap">
-            <table class="sp-table">
-
-                <thead>
-                    <tr>
-                        <th>#</th>
-                        <th>Supplier</th>
-                        <th>TIN</th>
-                        <th>Address</th>
-                        <th>Contact</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @forelse($suppliers as $supplier)
-                        <tr>
-                            <td class="sp-num">
-                                {{ $suppliers->firstItem() + $loop->index }}
-                            </td>
-
-                            <td class="sp-name-cell">
-                                <div class="sp-name">
-                                    <div class="sp-avatar">
-                                        {{ mb_strtoupper(mb_substr($supplier->supplier_name, 0, 1)) }}
-                                    </div>
-
-                                    <div class="sp-name-text">
-                                        <strong>{{ $supplier->supplier_name }}</strong>
-
-                                        @if($supplier->contact_person)
-                                            <span>{{ $supplier->contact_person }}</span>
-                                        @endif
-                                    </div>
-                                </div>
-                            </td>
-
-                            <td data-label="TIN">
-                                <span class="sp-tin">{{ $supplier->tin }}</span>
-                            </td>
-
-                            <td data-label="Address">
-                                @if($supplier->address)
-                                    <div class="sp-address" title="{{ $supplier->address }}">
-                                        {{ $supplier->address }}
-                                    </div>
-                                @else
-                                    <span class="sp-muted">—</span>
-                                @endif
-                            </td>
-
-                            <td data-label="Contact">
-                                @if($supplier->contact_number || $supplier->email)
-                                    <div class="sp-contact">
-                                        @if($supplier->contact_number)
-                                            <div>{{ $supplier->contact_number }}</div>
-                                        @endif
-
-                                        @if($supplier->email)
-                                            <div class="email">{{ $supplier->email }}</div>
-                                        @endif
-                                    </div>
-                                @else
-                                    <span class="sp-muted">—</span>
-                                @endif
-                            </td>
-
-                            <td>
-                                <div class="sp-actions">
-
-                                    {{-- Edit --}}
-                                    <a href="{{ route('suppliers.edit', $supplier) }}" class="sp-action edit">
-                                        <svg class="sp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                            <path d="M12 20h9"/>
-                                            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-                                        </svg>
-                                        Edit
-                                    </a>
-
-                                    {{-- Delete with SweetAlert2 --}}
-                                    <form
-                                        method="POST"
-                                        action="{{ route('suppliers.destroy', $supplier) }}"
-                                        class="supplier-delete-form"
-                                        data-supplier="{{ $supplier->supplier_name }}">
-
-                                        @csrf
-                                        @method('DELETE')
-
-                                        <button type="submit" class="sp-action delete">
-                                            <svg class="sp-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>
-                                            </svg>
-                                            Delete
-                                        </button>
-                                    </form>
-
-                                </div>
-                            </td>
-                        </tr>
-
-                    @empty
-                        <tr>
-                            <td colspan="6">
-                                <div class="sp-empty">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/>
-                                    </svg>
-
-                                    @if($search)
-                                        <h3>No results for "{{ $search }}"</h3>
-                                        <p>Check the spelling or try a different name, TIN, or address.</p>
-                                        <a href="{{ route('suppliers.index') }}" class="sp-btn-primary">
-                                            Clear search
-                                        </a>
-                                    @else
-                                        <h3>No suppliers yet</h3>
-                                        <p>Add your first supplier to start using it in deliveries.</p>
-                                        <a href="{{ route('suppliers.create') }}" class="sp-btn-primary">
-                                            Add supplier
-                                        </a>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-
-            </table>
+        {{-- Results (table + pagination) - napapalitan habang nagta-type --}}
+        <div id="spResults">
+            @include('suppliers._table')
         </div>
-
-        {{-- Pagination (hindi kailangan ng Tailwind) --}}
-        @if($suppliers->hasPages())
-            @php
-                $pages = $suppliers->withQueryString();
-                $start = max(1, $pages->currentPage() - 2);
-                $end = min($pages->lastPage(), $pages->currentPage() + 2);
-            @endphp
-
-            <nav class="sp-pagination sp-pager" aria-label="Pagination">
-                <div class="sp-pager-info">
-                    Showing {{ $pages->firstItem() }} to {{ $pages->lastItem() }} of {{ $pages->total() }} results
-                </div>
-
-                <div class="sp-pager-links">
-                    @if($pages->onFirstPage())
-                        <span class="disabled">&lsaquo;</span>
-                    @else
-                        <a href="{{ $pages->previousPageUrl() }}" aria-label="Previous page">&lsaquo;</a>
-                    @endif
-
-                    @foreach($pages->getUrlRange($start, $end) as $page => $url)
-                        @if($page == $pages->currentPage())
-                            <span class="current" aria-current="page">{{ $page }}</span>
-                        @else
-                            <a href="{{ $url }}">{{ $page }}</a>
-                        @endif
-                    @endforeach
-
-                    @if($pages->hasMorePages())
-                        <a href="{{ $pages->nextPageUrl() }}" aria-label="Next page">&rsaquo;</a>
-                    @else
-                        <span class="disabled">&rsaquo;</span>
-                    @endif
-                </div>
-            </nav>
-        @endif
 
     </div>
 </div>
@@ -685,48 +530,151 @@
 {{-- Kung naka-load na ito sa layouts.app, tanggalin ang CDN line na ito. --}}
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-{{-- Delete Confirmation Script --}}
+{{-- Live search --}}
 <script>
-document.addEventListener('DOMContentLoaded', function () {
+(function () {
+    const SEARCH_URL = @json(route('suppliers.search'));
+    const INDEX_URL  = @json(route('suppliers.index'));
 
-    document.querySelectorAll('.supplier-delete-form').forEach(function (form) {
+    const form    = document.getElementById('spSearchForm');
+    const input   = document.getElementById('spSearchInput');
+    const clear   = document.getElementById('spClearLink');
+    const results = document.getElementById('spResults');
+    const count   = document.getElementById('spCount');
 
-        form.addEventListener('submit', function (e) {
-            e.preventDefault();
+    let timer = null;
+    let controller = null;
 
-            const supplierName = form.dataset.supplier || 'this supplier';
+    function renderCount(total, search) {
+        count.textContent = '';
 
-            // Fallback kung hindi available ang SweetAlert2
-            if (typeof Swal === 'undefined') {
-                if (confirm('Are you sure you want to delete "' + supplierName + '"? This action cannot be undone.')) {
-                    HTMLFormElement.prototype.submit.call(form);
-                }
-                return;
+        const strong = document.createElement('strong');
+        strong.textContent = total;
+        count.appendChild(strong);
+        count.appendChild(document.createTextNode(' ' + (total === 1 ? 'supplier' : 'suppliers')));
+
+        if (search) {
+            count.appendChild(document.createTextNode(' found for "' + search + '"'));
+        }
+    }
+
+    function load(queryString, updateUrl) {
+        if (controller) controller.abort();
+        controller = new AbortController();
+
+        results.classList.add('loading');
+
+        fetch(SEARCH_URL + queryString, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            signal: controller.signal,
+            credentials: 'same-origin'
+        })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
+        .then(function (data) {
+            results.innerHTML = data.html;
+            results.classList.remove('loading');
+            renderCount(data.total, data.search);
+
+            if (updateUrl) {
+                history.replaceState(null, '', INDEX_URL + queryString);
             }
-
-            Swal.fire({
-                title: 'Delete Supplier?',
-                text: 'Are you sure you want to delete "' + supplierName + '"? This action cannot be undone.',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#b91c1c',
-                cancelButtonColor: '#64748b',
-                confirmButtonText: 'Yes, delete it',
-                cancelButtonText: 'Cancel',
-                reverseButtons: true,
-                focusCancel: true
-            }).then(function (result) {
-
-                if (result.isConfirmed) {
-                    HTMLFormElement.prototype.submit.call(form);
-                }
-
-            });
+        })
+        .catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            results.classList.remove('loading');
         });
+    }
 
+    function searchNow() {
+        const term = input.value.trim();
+        clear.hidden = (term === '');
+
+        load(term !== '' ? '?search=' + encodeURIComponent(term) : '', true);
+    }
+
+    function resetSearch() {
+        input.value = '';
+        input.focus();
+        searchNow();
+    }
+
+    // auto-search habang nagta-type
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(searchNow, 250);
     });
 
-});
+    // Enter / Search button = search agad, walang page reload
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        clearTimeout(timer);
+        searchNow();
+    });
+
+    // Clear link sa toolbar
+    clear.addEventListener('click', function (e) {
+        e.preventDefault();
+        resetSearch();
+    });
+
+    // Clicks sa loob ng results: "Clear search" button at pagination
+    results.addEventListener('click', function (e) {
+        const clearBtn = e.target.closest('.js-clear-search');
+        if (clearBtn) {
+            e.preventDefault();
+            resetSearch();
+            return;
+        }
+
+        const pageLink = e.target.closest('.sp-pager-links a[href]');
+        if (pageLink) {
+            e.preventDefault();
+            const url = new URL(pageLink.href, window.location.origin);
+            load(url.search, true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    });
+
+    // Delete confirmation (SweetAlert2) - gumagana pa rin kahit napalitan ang results
+    document.addEventListener('submit', function (e) {
+        const deleteForm = e.target.closest('.supplier-delete-form');
+        if (!deleteForm) return;
+
+        e.preventDefault();
+
+        const supplierName = deleteForm.dataset.supplier || 'this supplier';
+
+        // Fallback kung hindi available ang SweetAlert2
+        if (typeof Swal === 'undefined') {
+            if (confirm('Are you sure you want to delete "' + supplierName + '"? This action cannot be undone.')) {
+                HTMLFormElement.prototype.submit.call(deleteForm);
+            }
+            return;
+        }
+
+        Swal.fire({
+            title: 'Delete Supplier?',
+            text: 'Are you sure you want to delete "' + supplierName + '"? This action cannot be undone.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#b91c1c',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, delete it',
+            cancelButtonText: 'Cancel',
+            reverseButtons: true,
+            focusCancel: true
+        }).then(function (result) {
+            if (result.isConfirmed) {
+                HTMLFormElement.prototype.submit.call(deleteForm);
+            }
+        });
+    });
+
+    // Back button -> reload para tama ang laman
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted) window.location.reload();
+    });
+})();
 </script>
 
 @endsection

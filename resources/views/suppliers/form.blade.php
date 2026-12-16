@@ -53,6 +53,100 @@
         margin: 6px 0 0 18px;
     }
 
+    /* ===== Live duplicate alert ===== */
+    .dup-alert {
+        display: none;
+        gap: 12px;
+        align-items: flex-start;
+        padding: 14px 16px;
+        border-radius: 12px;
+        font-size: 13px;
+        margin-bottom: 18px;
+        line-height: 1.5;
+    }
+
+    .dup-alert.show {
+        display: flex;
+    }
+
+    .dup-alert.exact {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #991b1b;
+    }
+
+    .dup-alert.similar {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+    }
+
+    .dup-alert > i {
+        margin-top: 3px;
+        font-size: 16px;
+    }
+
+    .dup-alert .dup-body {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .dup-alert .dup-title {
+        font-weight: 700;
+        margin-bottom: 4px;
+    }
+
+    .dup-alert .dup-sub {
+        font-size: 12.5px;
+        margin-bottom: 8px;
+        opacity: .9;
+    }
+
+    .dup-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .dup-list li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        background: rgba(255, 255, 255, .65);
+        border-radius: 8px;
+        padding: 8px 12px;
+    }
+
+    .dup-list .dup-name {
+        font-weight: 600;
+    }
+
+    .dup-list .dup-meta {
+        font-size: 12px;
+        opacity: .85;
+    }
+
+    .dup-list a {
+        font-weight: 600;
+        font-size: 12.5px;
+        text-decoration: none;
+        color: inherit;
+        border-bottom: 1px solid currentColor;
+        white-space: nowrap;
+    }
+
+    .dup-list mark {
+        background: rgba(201, 162, 39, .35);
+        color: inherit;
+        padding: 0 1px;
+        border-radius: 2px;
+    }
+
     .form-section {
         background: var(--surface);
         border: 1px solid var(--border);
@@ -185,6 +279,16 @@
         box-shadow: 0 0 0 3px rgba(239, 68, 68, .15);
     }
 
+    .field .is-duplicate {
+        border-color: #ef4444;
+        background: #fffafa;
+    }
+
+    .field .is-similar {
+        border-color: #f59e0b;
+        background: #fffdf5;
+    }
+
     .error {
         color: #dc2626;
         font-size: 12px;
@@ -259,6 +363,13 @@
         border-top: 1px solid var(--border);
         margin: 0 -36px -48px;
         padding: 14px 36px;
+    }
+
+    .btn.is-blocked,
+    .btn:disabled {
+        opacity: .55;
+        cursor: not-allowed;
+        pointer-events: none;
     }
 
     @media (max-width: 1024px) {
@@ -338,6 +449,16 @@
         </div>
     @endif
 
+    {{-- Live duplicate alert (filled in by JS) --}}
+    <div class="dup-alert" id="dupAlert" role="alert" aria-live="polite">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <div class="dup-body">
+            <div class="dup-title" id="dupTitle"></div>
+            <div class="dup-sub" id="dupSub"></div>
+            <ul class="dup-list" id="dupList"></ul>
+        </div>
+    </div>
+
     <form
         method="POST"
         id="supplierForm"
@@ -351,8 +472,8 @@
             @method('PUT')
         @endif
 
-            {{-- Basic information --}}
-            <section class="form-section">
+        {{-- Basic information --}}
+        <section class="form-section">
             <div class="section-head">
                 <div class="section-num">A</div>
                 <div>
@@ -361,75 +482,78 @@
                 </div>
             </div>
 
-                <div class="form-grid">
+            <div class="form-grid">
 
-                    <div class="field span-all">
-                        <label for="supplier_name">
-                            Supplier name <span class="req">*</span>
-                        </label>
+                <div class="field span-all">
+                    <label for="supplier_name">
+                        Supplier name <span class="req">*</span>
+                    </label>
 
-                        <input
-                            type="text"
-                            id="supplier_name"
-                            name="supplier_name"
-                            value="{{ old('supplier_name', $supplier->supplier_name) }}"
-                            placeholder="e.g. ABC Trading Corporation"
-                            class="@error('supplier_name') is-invalid @enderror"
-                            required
-                            autofocus
-                        >
+                    <input
+                        type="text"
+                        id="supplier_name"
+                        name="supplier_name"
+                        value="{{ old('supplier_name', $supplier->supplier_name) }}"
+                        placeholder="e.g. ABC Trading Corporation"
+                        class="@error('supplier_name') is-invalid @enderror"
+                        autocomplete="off"
+                        required
+                        autofocus
+                    >
 
-                        @error('supplier_name')
-                            <div class="error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="field">
-                        <label for="tin">
-                            TIN <span class="req">*</span>
-                        </label>
-
-                        <input
-                            type="text"
-                            id="tin"
-                            name="tin"
-                            value="{{ old('tin', $supplier->tin) }}"
-                            placeholder="000-000-000-000"
-                            inputmode="numeric"
-                            class="@error('tin') is-invalid @enderror"
-                            required
-                        >
-
-                        @error('tin')
-                            <div class="error">{{ $message }}</div>
-                        @else
-                            <span class="hint">Dashes are added automatically.</span>
-                        @enderror
-                    </div>
-
-
-                    <div class="field span-all">
-                        <label for="address">
-                            Address
-                        </label>
-
-                        <textarea
-                            id="address"
-                            name="address"
-                            rows="3"
-                            placeholder="Street, barangay, city, province"
-                            class="@error('address') is-invalid @enderror">{{ old('address', $supplier->address) }}</textarea>
-
-                        @error('address')
-                            <div class="error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
+                    @error('supplier_name')
+                        <div class="error">{{ $message }}</div>
+                    @else
+                        <span class="hint">Checks automatically as you type for existing suppliers.</span>
+                    @enderror
                 </div>
+
+                <div class="field">
+                    <label for="tin">
+                        TIN <span class="req">*</span>
+                    </label>
+
+                    <input
+                        type="text"
+                        id="tin"
+                        name="tin"
+                        value="{{ old('tin', $supplier->tin) }}"
+                        placeholder="000-000-000-000"
+                        inputmode="numeric"
+                        autocomplete="off"
+                        class="@error('tin') is-invalid @enderror"
+                        required
+                    >
+
+                    @error('tin')
+                        <div class="error">{{ $message }}</div>
+                    @else
+                        <span class="hint">Dashes are added automatically.</span>
+                    @enderror
+                </div>
+
+                <div class="field span-all">
+                    <label for="address">
+                        Address
+                    </label>
+
+                    <textarea
+                        id="address"
+                        name="address"
+                        rows="3"
+                        placeholder="Street, barangay, city, province"
+                        class="@error('address') is-invalid @enderror">{{ old('address', $supplier->address) }}</textarea>
+
+                    @error('address')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+            </div>
         </section>
 
-            {{-- Contact details --}}
-            <section class="form-section">
+        {{-- Contact details --}}
+        <section class="form-section">
             <div class="section-head">
                 <div class="section-num">B</div>
                 <div>
@@ -438,70 +562,70 @@
                 </div>
             </div>
 
-                <div class="form-grid">
+            <div class="form-grid">
 
-                    <div class="field">
-                        <label for="contact_person">
-                            Contact person
-                        </label>
+                <div class="field">
+                    <label for="contact_person">
+                        Contact person
+                    </label>
 
-                        <input
-                            type="text"
-                            id="contact_person"
-                            name="contact_person"
-                            value="{{ old('contact_person', $supplier->contact_person) }}"
-                            placeholder="Full name"
-                            class="@error('contact_person') is-invalid @enderror"
-                        >
+                    <input
+                        type="text"
+                        id="contact_person"
+                        name="contact_person"
+                        value="{{ old('contact_person', $supplier->contact_person) }}"
+                        placeholder="Full name"
+                        class="@error('contact_person') is-invalid @enderror"
+                    >
 
-                        @error('contact_person')
-                            <div class="error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="field">
-                        <label for="contact_number">
-                            Contact number
-                        </label>
-
-                        <input
-                            type="tel"
-                            id="contact_number"
-                            name="contact_number"
-                            value="{{ old('contact_number', $supplier->contact_number) }}"
-                            placeholder="e.g. 0917 123 4567"
-                            class="@error('contact_number') is-invalid @enderror"
-                        >
-
-                        @error('contact_number')
-                            <div class="error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
-                    <div class="field span-all">
-                        <label for="email">
-                            Email address
-                        </label>
-
-                        <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            value="{{ old('email', $supplier->email) }}"
-                            placeholder="supplier@email.com"
-                            class="@error('email') is-invalid @enderror"
-                        >
-
-                        @error('email')
-                            <div class="error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
+                    @error('contact_person')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
                 </div>
+
+                <div class="field">
+                    <label for="contact_number">
+                        Contact number
+                    </label>
+
+                    <input
+                        type="tel"
+                        id="contact_number"
+                        name="contact_number"
+                        value="{{ old('contact_number', $supplier->contact_number) }}"
+                        placeholder="e.g. 0917 123 4567"
+                        class="@error('contact_number') is-invalid @enderror"
+                    >
+
+                    @error('contact_number')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+                <div class="field span-all">
+                    <label for="email">
+                        Email address
+                    </label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        value="{{ old('email', $supplier->email) }}"
+                        placeholder="supplier@email.com"
+                        class="@error('email') is-invalid @enderror"
+                    >
+
+                    @error('email')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
+                </div>
+
+            </div>
         </section>
 
-            {{-- Remarks --}}
-            <section class="form-section">
+        {{-- Remarks --}}
+        <section class="form-section">
             <div class="section-head">
                 <div class="section-num">C</div>
                 <div>
@@ -510,37 +634,37 @@
                 </div>
             </div>
 
-                <div class="form-grid">
+            <div class="form-grid">
 
-                    <div class="field span-all">
-                        <label for="remarks">
-                            Remarks
-                        </label>
+                <div class="field span-all">
+                    <label for="remarks">
+                        Remarks
+                    </label>
 
-                        <textarea
-                            id="remarks"
-                            name="remarks"
-                            rows="3"
-                            placeholder="Anything else worth noting about this supplier"
-                            class="@error('remarks') is-invalid @enderror">{{ old('remarks', $supplier->remarks) }}</textarea>
+                    <textarea
+                        id="remarks"
+                        name="remarks"
+                        rows="3"
+                        placeholder="Anything else worth noting about this supplier"
+                        class="@error('remarks') is-invalid @enderror">{{ old('remarks', $supplier->remarks) }}</textarea>
 
-                        @error('remarks')
-                            <div class="error">{{ $message }}</div>
-                        @enderror
-                    </div>
-
+                    @error('remarks')
+                        <div class="error">{{ $message }}</div>
+                    @enderror
                 </div>
+
+            </div>
         </section>
 
-            {{-- Actions --}}
-            <div class="form-actions">
-                <a href="{{ route('suppliers.index') }}" class="btn btn-secondary">Cancel</a>
+        {{-- Actions --}}
+        <div class="form-actions">
+            <a href="{{ route('suppliers.index') }}" class="btn btn-secondary">Cancel</a>
 
-                <button type="submit" class="btn btn-primary" id="saveBtn">
-                    <i class="fa-solid fa-floppy-disk"></i>
-                    {{ $supplier->exists ? 'Update supplier' : 'Save supplier' }}
-                </button>
-            </div>
+            <button type="submit" class="btn btn-primary" id="saveBtn">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>{{ $supplier->exists ? 'Update supplier' : 'Save supplier' }}</span>
+            </button>
+        </div>
 
     </form>
 
@@ -548,21 +672,163 @@
 
 <script>
     (function () {
-        // Auto-format TIN as 000-000-000-000 (digits only, max 12)
-        const tin = document.getElementById('tin');
+        const nameInput = document.getElementById('supplier_name');
+        const tin       = document.getElementById('tin');
+        const form      = document.getElementById('supplierForm');
+        const saveBtn   = document.getElementById('saveBtn');
+        const saveLabel = saveBtn.querySelector('span');
+        const saveIcon  = saveBtn.querySelector('i');
+        const defaultSaveText = saveLabel ? saveLabel.textContent.trim() : 'Save supplier';
 
+        // Auto-format TIN as 000-000-000-000 (digits only, max 12)
         tin.addEventListener('input', function () {
             const digits = this.value.replace(/\D/g, '').slice(0, 12);
             this.value = digits.match(/.{1,3}/g)?.join('-') ?? '';
         });
 
-        // Prevent double submit
-        const form = document.getElementById('supplierForm');
-        const saveBtn = document.getElementById('saveBtn');
+        // ===== Live duplicate / registered-supplier check =====
+        const CHECK_URL = @json(route('suppliers.check'));
+        const IGNORE_ID = @json($supplier->exists ? $supplier->getKey() : null);
 
-        form.addEventListener('submit', function () {
+        const alertBox = document.getElementById('dupAlert');
+        const alertTtl = document.getElementById('dupTitle');
+        const alertSub = document.getElementById('dupSub');
+        const alertLst = document.getElementById('dupList');
+
+        let timer = null;
+        let controller = null;
+        let hasExact = false;
+
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+
+        const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+        function highlight(text, term) {
+            const safe = esc(text);
+            if (!term || term.length < 2) return safe;
+            return safe.replace(new RegExp('(' + escRe(esc(term)) + ')', 'ig'), '<mark>$1</mark>');
+        }
+
+        function syncSaveState() {
+            if (hasExact) {
+                saveBtn.disabled = true;
+                saveBtn.classList.add('is-blocked');
+                saveBtn.setAttribute('aria-disabled', 'true');
+                saveBtn.title = 'Duplicate supplier or TIN detected';
+                if (saveLabel) saveLabel.textContent = 'Already Registered';
+            } else {
+                saveBtn.disabled = false;
+                saveBtn.classList.remove('is-blocked');
+                saveBtn.removeAttribute('aria-disabled');
+                saveBtn.removeAttribute('title');
+                if (saveLabel) saveLabel.textContent = defaultSaveText;
+            }
+        }
+
+        function clearAlert() {
+            alertBox.classList.remove('show', 'exact', 'similar');
+            alertTtl.textContent = '';
+            alertSub.textContent = '';
+            alertLst.innerHTML = '';
+            nameInput.classList.remove('is-duplicate', 'is-similar');
+            tin.classList.remove('is-duplicate', 'is-similar');
+            hasExact = false;
+            syncSaveState();
+        }
+
+        function render(data, term) {
+            const matches = data.matches || [];
+            if (!matches.length) { clearAlert(); return; }
+
+            hasExact = matches.some(m => m.exact_tin || m.exact_name);
+            syncSaveState();
+
+            alertBox.classList.add('show');
+            alertBox.classList.toggle('exact', hasExact);
+            alertBox.classList.toggle('similar', !hasExact);
+
+            alertTtl.textContent = hasExact
+                ? 'This supplier is already registered!'
+                : 'Possible matching supplier found — review before saving:';
+
+            alertSub.textContent = hasExact
+                ? 'Saving is blocked for an exact supplier name or TIN match. Open the existing record below to view or edit it.'
+                : 'A similar record already exists in the directory. Confirm this is a distinct supplier before proceeding.';
+
+            alertLst.innerHTML = matches.map(m => `
+                <li>
+                    <div>
+                        <div class="dup-name">${highlight(m.supplier_name, term)}</div>
+                        <div class="dup-meta">
+                            TIN: ${esc(m.tin || '—')}
+                            ${m.address ? ' · ' + esc(m.address) : ''}
+                            ${m.exact_tin ? ' · <strong>Exact TIN match</strong>' : ''}
+                            ${m.exact_name ? ' · <strong>Exact name match</strong>' : ''}
+                        </div>
+                    </div>
+                    <a href="${esc(m.edit_url)}" target="_blank" rel="noopener">View / Edit</a>
+                </li>`).join('');
+
+            const nameDup = matches.some(m => m.exact_name);
+            const tinDup  = matches.some(m => m.exact_tin);
+
+            nameInput.classList.toggle('is-duplicate', nameDup);
+            nameInput.classList.toggle('is-similar', !nameDup);
+            tin.classList.toggle('is-duplicate', tinDup);
+            tin.classList.remove('is-similar');
+        }
+
+        function runCheck() {
+            const name = nameInput.value.trim();
+            const tinV = tin.value.trim();
+            const tinDigits = tinV.replace(/\D/g, '');
+
+            // Need at least 2 chars of name, or a complete 12-digit TIN
+            if (name.length < 2 && tinDigits.length < 12) { clearAlert(); return; }
+
+            if (controller) controller.abort();
+            controller = new AbortController();
+
+            const params = new URLSearchParams();
+            if (name.length >= 2) params.set('name', name);
+            if (tinDigits.length === 12) params.set('tin', tinV);
+            if (IGNORE_ID) params.set('ignore', IGNORE_ID);
+
+            fetch(CHECK_URL + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal,
+                credentials: 'same-origin'
+            })
+            .then(r => r.ok ? r.json() : Promise.reject(r))
+            .then(data => render(data, name))
+            .catch(err => { if (err && err.name === 'AbortError') return; });
+        }
+
+        function schedule() {
+            clearTimeout(timer);
+            timer = setTimeout(runCheck, 250); // Live search while typing
+        }
+
+        nameInput.addEventListener('input', schedule);
+        tin.addEventListener('input', schedule);
+
+        // Run once on load (e.g. after validation error or edit page)
+        if (nameInput.value.trim() || tin.value.trim()) runCheck();
+
+        // Prevent double submit + block exact duplicates
+        form.addEventListener('submit', function (e) {
+            if (hasExact) {
+                e.preventDefault();
+                syncSaveState();
+                alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
             saveBtn.disabled = true;
-            saveBtn.textContent = 'Saving...';
+            saveBtn.classList.add('is-blocked');
+            if (saveIcon) saveIcon.className = 'fa-solid fa-spinner fa-spin';
+            if (saveLabel) saveLabel.textContent = 'Saving...';
         });
 
         // Re-enable the button when the user returns with the browser Back button
