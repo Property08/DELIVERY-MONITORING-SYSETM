@@ -35,7 +35,7 @@ class SupplierController extends Controller
             })
             ->orderBy('supplier_name')   // A-Z (alphabetical)
             ->orderBy('id')              // para stable ang pagination kung pareho ang pangalan
-            ->paginate(10)
+            ->paginate(12)
             ->withQueryString();
 
         return [$suppliers, $search];
