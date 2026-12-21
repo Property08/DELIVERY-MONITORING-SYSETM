@@ -280,7 +280,7 @@
         <button type="button" class="collapse-btn" id="collapseBtn" aria-label="Collapse or expand sidebar">
             <i class="fa-solid fa-angles-left"></i> <span>Collapse</span>
         </button>
-        <div class="copyright">&copy; {{ date('Y') }} Delivery Monitoring</div>
+        <div class="copyright">&copy; {{ date('Y') }} Delivery Monitoring (Property Unit (PPGSS))</div>
     </div>
 </aside>
 

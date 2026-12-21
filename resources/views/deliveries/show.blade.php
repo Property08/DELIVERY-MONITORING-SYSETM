@@ -66,7 +66,7 @@
             ['Delivery Receipt No.', $val($delivery->delivery_receipt_no), 1],
             ['Date Delivered', $fd($delivery->date_delivered), 1],
             ['Received By', $val($delivery->received_by), 1],
-            ['IAR No.', $val($delivery->iar_no), 1],
+            ['IAR No.', $val($delivery->iars->isNotEmpty() ? $delivery->control_no : null), 1],
             ['IAR Date', $fd($delivery->iar_date), 1],
             ['RIS No.', $val($delivery->ris_no), 1],
             ['RIS Date', $fd($delivery->ris_date), 1],
@@ -551,6 +551,25 @@
 
     .gi-only .gi-field:not(.need), .gi-only .gi-group.complete { display: none; }
 
+    /* ---------- Card D ---------- */
+    .sd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; margin-bottom: 18px; }
+    .sd-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #0b2942; padding: 16px 22px; }
+    .sd-letter { width: 34px; height: 34px; border-radius: 9px; background: #c9a227; color: #0b2942; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+    .sd-heading { flex: 1; min-width: 200px; }
+    .sd-heading h3 { margin: 0; color: #fff; font-size: 16px; font-weight: 700; }
+    .sd-heading p { margin: 2px 0 0; color: #b6cde6; font-size: 12.5px; }
+    .sd-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 20px; margin: 0; padding: 22px; }
+    .gi-field.sd-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; }
+    .sd-field.wide { grid-column: 1 / -1; }
+    .sd-field dt { font-weight: 600; color: #334155; }
+    .sd-field dd { min-height: 44px; padding: 11px 13px; border: 1px solid #d5dce8; border-radius: 10px; background: #fff; }
+    .sd-field.wide dd { min-height: 80px; white-space: pre-line; }
+    .sd-field.need dd { background: #fffbeb; border: 1px dashed #f59e0b; }
+    .gi-only .gi-field.sd-field:not(.need) { display: none; }
+
+    @media (max-width: 1000px) { .sd-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px)  { .sd-grid { grid-template-columns: 1fr; padding: 16px; } }
+
     @media (max-width: 900px) { .gi-grid { grid-template-columns: 1fr; } }
     @media (max-width: 520px) { .gi-field { grid-template-columns: 1fr; gap: 2px; } .gi-todo b { min-width: 100%; } }
 </style>
@@ -585,13 +604,16 @@
     @if($missing)
         <div style="margin-top:14px">
             <label class="gi-filter">
-                <input type="checkbox" onchange="document.getElementById('giCard').classList.toggle('gi-only', this.checked)">
+                <input type="checkbox" onchange="['giCard', 'sdCard'].forEach(id => document.getElementById(id).classList.toggle('gi-only', this.checked))">
                 Show only missing fields
             </label>
         </div>
     @endif
 
     @foreach($giGroups as $g)
+        {{-- Nasa hiwalay na card (D) ang grupong ito --}}
+        @continue($g['title'] === 'Supporting Documents and Payment')
+
         <div class="gi-group {{ $g['missing'] ? '' : 'complete' }}">
             <div class="gi-title">
                 <span><i class="fa-solid {{ $g['icon'] }}"></i> {{ $g['title'] }}</span>
@@ -622,6 +644,45 @@
             </dl>
         </div>
     @endforeach
+</section>
+
+{{-- ================= D. SUPPORTING DOCUMENTS AND PAYMENT ================= --}}
+@php
+    $sd = collect($giGroups)->firstWhere('title', 'Supporting Documents and Payment');
+@endphp
+
+<section class="sd-card" id="sdCard">
+    <div class="sd-head">
+        <span class="sd-letter">D</span>
+        <div class="sd-heading">
+            <h3>Supporting Documents and Payment</h3>
+            <p>Receipts, inspection, property and disbursement references.</p>
+        </div>
+        <span class="gi-pill {{ $sd['missing'] ? '' : 'done' }}">
+            {{ $sd['missing'] ? count($sd['missing']) . ' missing' : 'Complete' }}
+        </span>
+    </div>
+
+    <dl class="sd-grid">
+        @foreach($sd['fields'] as $f)
+            <div id="{{ $f['id'] }}" class="gi-field sd-field {{ $f['span'] === 'all' ? 'wide' : '' }} {{ $f['need'] ? 'need' : '' }}">
+                <dt>{{ $f['label'] }}</dt>
+                <dd>
+                    @if($f['need'])
+                        <a class="gi-add" href="{{ route('deliveries.edit', $delivery) }}">
+                            <i class="fa-solid fa-circle-exclamation"></i> No data yet
+                        </a>
+                    @elseif($f['na'])
+                        <span class="gi-muted">Not required</span>
+                    @elseif($f['empty'])
+                        <span class="gi-muted">Optional</span>
+                    @else
+                        {{ $f['value'] }}
+                    @endif
+                </dd>
+            </div>
+        @endforeach
+    </dl>
 </section>
 
 {{-- ================= DELIVERY EXTENSION ================= --}}
@@ -903,7 +964,7 @@
             </div>
         </div>
 
-                {{-- TAB 3: IAR --}}
+        {{-- TAB 3: IAR --}}
         <div class="doc-tab-panel" data-panel="iar">
             <div class="panel-top-row">
                 <div>

@@ -72,7 +72,7 @@ class InspectionAcceptanceReportController extends Controller
                 'form_data' => $formData,
             ]);
 
-            // Awtomatikong ilagay ang IAR No., IAR Date, at iba pa sa Delivery Record
+            // Automatically populate the IAR No., IAR Date, and other related details in the Delivery Record.
             $locked->syncDocumentNumbers();
 
             return $iar;

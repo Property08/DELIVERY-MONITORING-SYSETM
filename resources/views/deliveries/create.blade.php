@@ -880,12 +880,12 @@
 
                 <label class="field">
                     <span>IAR No.</span>
-                    <input type="text" value="" placeholder="Awtomatiko kapag may Control No." readonly>
+                    <input type="text" value="" placeholder="Automatically generated once a Control No. is assigned" readonly>
                 </label>
 
                 <label class="field">
                     <span>IAR Date</span>
-                    <input type="text" value="" placeholder="Awtomatiko kapag may Control No." readonly>
+                    <input type="text" value="" placeholder="Automatically generated once a Control No. is assigned" readonly>
                 </label>
 
                 <label class="field">
