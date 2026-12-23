@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Delivery;
 use App\Models\DeliverySetting;
 use App\Models\Supplier;
+use App\Support\ControlNumber;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -410,18 +411,23 @@ class DeliveryController extends Controller
 
         $validated = $this->applyDateReleased($validated);
 
-        DB::transaction(function () use ($request, $validated) {
+        $delivery = DB::transaction(function () use ($request, $validated) {
+
+            ControlNumber::lock(); // dapat una
 
             $delivery = Delivery::create($validated);
 
-            if ($request->boolean('assign_control_no')) {
-                $delivery->assignControlNo();
-            }
+            $delivery->setControlNo(
+                $request->input('control_no'),
+                $request->input('control_no_suggested')
+            );
+
+            return $delivery;
         });
 
         return redirect()
             ->route('deliveries.index')
-            ->with('success', 'Delivery record successfully added!');
+            ->with('success', 'Delivery record successfully added! Control No.: ' . ($delivery->control_no ?: 'wala pa'));
     }
 
     /*
@@ -513,17 +519,19 @@ class DeliveryController extends Controller
 
         DB::transaction(function () use ($request, $delivery, $validated) {
 
+            ControlNumber::lock(); // dapat una
+
             $delivery->update($validated);
 
-            // Walang epekto kung may Control No. na.
-            if ($request->boolean('assign_control_no')) {
-                $delivery->assignControlNo();
-            }
+            $delivery->setControlNo(
+                $request->input('control_no'),
+                $request->input('control_no_suggested')
+            );
         });
 
         return redirect()
             ->route('deliveries.index')
-            ->with('success', 'Delivery record successfully updated!');
+            ->with('success', 'Delivery record successfully updated! Control No.: ' . ($delivery->control_no ?: 'wala pa'));
     }
 
     /*
@@ -650,7 +658,7 @@ class DeliveryController extends Controller
         return $request->validate([
 
             // Ang control_no, iar_no at iar_date ay system ang naglalagay
-            // (Delivery::assignControlNo), kaya wala sila rito.
+            // (Delivery::setControlNo), kaya wala sila rito.
             'reference_no' => 'nullable|string|max:255',
             'po_number' => 'required|string|max:255',
             'po_date' => 'nullable|date',

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Delivery;
 use App\Models\InspectionAcceptanceReport;
+use App\Support\IarNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -26,8 +27,7 @@ class InspectionAcceptanceReportController extends Controller
     }
 
     /**
-     * View-only na IAR kapag wala pang naka-save (blangko ang IAR No. at Date
-     * kung walang Control No.).
+     * View-only na IAR kapag wala pang naka-save (blangko ang IAR No.).
      */
     public function preview(Delivery $delivery)
     {
@@ -50,23 +50,26 @@ class InspectionAcceptanceReportController extends Controller
 
         $formData = $validated['form_data'];
 
-        // Ang IAR No. ay galing sa Control No.; walang hiwalay na series.
-        $iar = DB::transaction(function () use ($delivery, $validated, $formData) {
+        $suggested = $request->input('iar_no_suggested');
+
+        $iar = DB::transaction(function () use ($delivery, $validated, $formData, $suggested) {
             // I-lock para hindi madoble ang IAR kapag sabay ang pag-save.
             $locked = Delivery::whereKey($delivery->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
+            IarNumber::lock();
 
             abort_unless($locked->hasControlNo(), 403, 'This delivery does not have a Control No.');
             abort_if($locked->iars()->exists(), 403, 'This delivery already has an IAR.');
 
-            $date = $locked->iar_date ?? today();
+            $number = IarNumber::resolve($formData['iar_no'], $suggested, $locked);
+            $date = \Illuminate\Support\Carbon::parse($formData['iar_date']);
 
-            $formData['iar_no'] = $locked->control_no;
+            $formData['iar_no'] = $number;
             $formData['iar_date'] = $date->format('Y-m-d');
 
             $iar = $locked->iars()->create([
-                'document_number' => $locked->control_no,
+                'document_number' => $number,
                 'document_date' => $date->format('Y-m-d'),
                 'shared_data' => $validated['shared_data'] ?? [],
                 'form_data' => $formData,
@@ -121,23 +124,29 @@ class InspectionAcceptanceReportController extends Controller
 
         $formData = $validated['form_data'];
 
-        // Hindi puwedeng baguhin ang IAR No. at IAR Date kahit i-edit ang form
         abort_unless($delivery->hasControlNo(), 403, 'This delivery does not have a Control No.');
 
-        $date = $delivery->iar_date ?? today();
+        $suggested = $request->input('iar_no_suggested');
 
-        $formData['iar_no'] = $delivery->control_no;
-        $formData['iar_date'] = $date->format('Y-m-d');
+        DB::transaction(function () use ($delivery, $iar, $validated, $formData, $suggested) {
+            IarNumber::lock();
 
-        $iar->update([
-            'document_number' => $delivery->control_no,
-            'document_date' => $date->format('Y-m-d'),
-            'shared_data' => $validated['shared_data'] ?? [],
-            'form_data' => $formData,
-        ]);
+            $number = IarNumber::resolve($formData['iar_no'], $suggested, $delivery);
+            $date = \Illuminate\Support\Carbon::parse($formData['iar_date']);
 
-        // I-update ang Delivery Record
-        $delivery->syncDocumentNumbers();
+            $formData['iar_no'] = $number;
+            $formData['iar_date'] = $date->format('Y-m-d');
+
+            $iar->update([
+                'document_number' => $number,
+                'document_date' => $date->format('Y-m-d'),
+                'shared_data' => $validated['shared_data'] ?? [],
+                'form_data' => $formData,
+            ]);
+
+            // I-update ang Delivery Record
+            $delivery->syncDocumentNumbers();
+        });
 
         if ($request->input('action') === 'save_and_print') {
             return redirect()->route('deliveries.iars.print', [
@@ -210,8 +219,8 @@ class InspectionAcceptanceReportController extends Controller
             'form_data.entity_name' => ['nullable', 'string', 'max:255'],
             'form_data.fund_cluster' => ['nullable', 'string', 'max:100'],
             'form_data.form_reference' => ['nullable', 'string', 'max:100'],
-            'form_data.iar_no' => ['nullable', 'string', 'max:255'],
-            'form_data.iar_date' => ['nullable', 'date'],
+            'form_data.iar_no' => ['required', 'string', 'max:20'],
+            'form_data.iar_date' => ['required', 'date'],
 
             'form_data.supplier' => ['nullable', 'string', 'max:255'],
             'form_data.po_no' => ['nullable', 'string', 'max:255'],
@@ -239,6 +248,10 @@ class InspectionAcceptanceReportController extends Controller
             'form_data.quantity_received' => ['nullable', 'numeric', 'min:0'],
 
             'form_data.supply_property_custodian' => ['nullable', 'string', 'max:255'],
+            'form_data.custodian_title' => ['nullable', 'string', 'max:255'],
+            'form_data.inspection_title' => ['nullable', 'string', 'max:255'],
+            'form_data.letterhead' => ['nullable', 'string'],
+            'form_data.appendix_label' => ['nullable', 'string', 'max:100'],
         ]);
     }
 
@@ -264,7 +277,7 @@ class InspectionAcceptanceReportController extends Controller
             'entity_name' => 'Philippine Atmospheric, Geophysical and Astronomical Services Administration (PAGASA)',
             'fund_cluster' => '',
             'form_reference' => '',
-            'iar_no' => $delivery->control_no, // Control No. = IAR No.
+            'iar_no' => '', // hiwalay sa Control No.
             'iar_date' => $delivery->iar_date
                 ? $delivery->iar_date->format('Y-m-d')
                 : now()->format('Y-m-d'),

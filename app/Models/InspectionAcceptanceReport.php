@@ -27,24 +27,24 @@ class InspectionAcceptanceReport extends Model
     ];
 
     /**
-     * Laging sinusunod ng IAR ang Control No. at IAR Date ng delivery.
+     * Ang IAR No. (document_number) at IAR Date (document_date) ay galing
+     * sa form. Kinokopya lang sila sa form_data.
      */
     protected static function booted(): void
     {
         static::saving(function (self $iar) {
             $delivery = Delivery::find($iar->delivery_id);
 
-            if (!$delivery || !$delivery->hasControlNo()) {
+            if (!$delivery) {
                 return;
             }
 
-            $date = $delivery->iar_date ?? today();
+            $date = $iar->document_date ?? $delivery->iar_date ?? today();
 
-            $iar->document_number = $delivery->control_no;
             $iar->document_date = $date;
 
             $formData = $iar->form_data ?? [];
-            $formData['iar_no'] = $delivery->control_no;
+            $formData['iar_no'] = $iar->document_number;
             $formData['iar_date'] = $date->format('Y-m-d');
             $iar->form_data = $formData;
         });

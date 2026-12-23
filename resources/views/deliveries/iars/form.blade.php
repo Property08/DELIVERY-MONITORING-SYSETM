@@ -38,9 +38,16 @@
         'custodian_title' => 'Chief, Property Unit',
     ], $formData);
 
-    // Galing sa Delivery Record ang IAR No. at IAR Date (hindi ine-edit dito).
-    $formData['iar_no'] = $delivery->control_no;
-    $formData['iar_date'] = $delivery->iar_date?->format('Y-m-d') ?? '';
+    // IAR No.: puwedeng i-type/i-edit. Auto-fill lang kapag wala pa.
+    $usedIar = \App\Support\IarNumber::used($delivery->id);
+    $nextIar = \App\Support\IarNumber::next($delivery->id);
+    $currentIar = \App\Support\IarNumber::normalize($iar?->document_number);
+
+    $formData['iar_no'] = old('form_data.iar_no', $currentIar ?: $nextIar);
+    $formData['iar_date'] = old('form_data.iar_date',
+        $iar?->document_date?->format('Y-m-d')
+            ?? $delivery->iar_date?->format('Y-m-d')
+            ?? now()->format('Y-m-d'));
 
     if (!is_array($formData['items'])) {
         $formData['items'] = [];
@@ -175,14 +182,31 @@
                         </div>
 
                         <div class="fg">
-                            <label for="iar_no">IAR number</label>
+                            <label for="iar_no">IAR number *</label>
                             <input type="text"
                                    name="form_data[iar_no]"
                                    id="iar_no"
                                    value="{{ $formData['iar_no'] }}"
-                                   placeholder="Galing sa Control No."
-                                   readonly>
-                            <small>Kapareho ng Control No. ng delivery.</small>
+                                   placeholder="{{ $nextIar }}"
+                                   maxlength="20"
+                                   autocomplete="off"
+                                   required>
+                            <input type="hidden" name="iar_no_suggested" value="{{ $nextIar }}">
+                            <small id="iar_no_msg" style="display:none;color:#b42318"></small>
+                            <small>Next available: <b>{{ $nextIar }}</b></small>
+
+                            <details style="font-size:12.5px;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px">
+                                <summary style="cursor:pointer;font-weight:600">Already registered ({{ $usedIar->count() }})</summary>
+                                <div style="max-height:150px;overflow-y:auto;margin-top:6px">
+                                    @forelse($usedIar as $number => $info)
+                                        <div style="padding:4px 0;border-bottom:1px dashed #eef2f7">
+                                            <b>{{ $number }}</b> · {{ $info }}
+                                        </div>
+                                    @empty
+                                        <div>None yet.</div>
+                                    @endforelse
+                                </div>
+                            </details>
                         </div>
 
                         <div class="fg">
@@ -191,7 +215,7 @@
                                    name="form_data[iar_date]"
                                    id="iar_date"
                                    value="{{ $formData['iar_date'] }}"
-                                   readonly>
+                                   required>
                         </div>
                     </div>
                 </section>
@@ -1116,6 +1140,32 @@ document.addEventListener('DOMContentLoaded', function () {
         updateItemNames();
         updatePreview();
     });
+
+    const iarInput = document.getElementById('iar_no');
+    const iarMsg = document.getElementById('iar_no_msg');
+    const usedIar = @json($usedIar);
+
+    function checkIar() {
+        const v = iarInput.value.trim();
+        const m = v.match(/^(\d{2})-(\d{1,6})$/);
+        let error = '';
+
+        if (v && !m) {
+            error = 'Ang format ay YY-NUMBER, hal. 26-001.';
+        } else if (m) {
+            const key = m[1] + '-' + String(Number(m[2])).padStart(3, '0');
+            if (usedIar[key] !== undefined) {
+                error = 'Naka-register na ang ' + key + ' (' + usedIar[key] + ').';
+            }
+        }
+
+        iarInput.setCustomValidity(error); // haharangin ang pag-save
+        iarMsg.textContent = error;
+        iarMsg.style.display = error ? 'block' : 'none';
+    }
+
+    iarInput.addEventListener('input', checkIar);
+    checkIar();
 
     updateItemNames();
     updatePreview();

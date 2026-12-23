@@ -3,11 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasDeliveryStage;
+use App\Support\ControlNumber;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class Delivery extends Model
 {
@@ -145,60 +146,45 @@ class Delivery extends Model
         return $this->belongsTo(Supplier::class);
     }
 
-    // CONTROL NO. (ito rin ang IAR No.)
+    // CONTROL NO. (hiwalay sa IAR No.)
     public function hasControlNo(): bool
     {
         return filled($this->control_no);
     }
 
     /**
-     * Bigyan ng susunod na Control No. (hal. 26-001) at gawin itong IAR No.
-     * Isang beses lang; hindi na napapalitan kapag mayroon na.
+     * I-save ang Control No. (hal. 2026-001).
+     * Dapat tawagin sa loob ng DB::transaction() pagkatapos ng ControlNumber::lock().
      */
-    public function assignControlNo(): void
+    public function setControlNo(?string $input, ?string $suggested = null): void
     {
-        DB::transaction(function () {
-            $locked = static::whereKey($this->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+        $input = trim((string) $input);
 
-            if ($locked->hasControlNo()) {
-                return;
+        // Blangko o walang binago: walang gagawin
+        if ($input === '' || $input === (string) $this->control_no) {
+            return;
+        }
+
+        if (!preg_match('/^\d{4}-\d{3,6}$/', $input)) {
+            throw ValidationException::withMessages([
+                'control_no' => 'The format of the Control No. is YEAR-NUMBER, e.g., 2026-001.',
+            ]);
+        }
+
+        $number = ControlNumber::normalize($input);
+
+        if (ControlNumber::used($this->id)->has($number)) {
+            // Auto-fill na naunahan ng ibang user: ibigay ang kasunod
+            if (!$this->hasControlNo() && $input === $suggested) {
+                $number = ControlNumber::next($this->id);
+            } else {
+                throw ValidationException::withMessages([
+                    'control_no' => "Control No. ... is already registered. {$number}.",
+                ]);
             }
+        }
 
-            // Kung may IAR nang may number, iyon ang gagamitin.
-            $iar = $locked->iars()
-                ->whereNotNull('document_number')
-                ->where('document_number', '!=', '')
-                ->latest('id')
-                ->first();
-
-            // (26-001 na format lang)
-            $number = preg_match('/^\d{2}-\d{3,}$/', (string) $iar?->document_number)
-                ? $iar->document_number
-                : null;
-
-            if (!$number) {
-                // Laktawan ang mga number na nagamit na.
-                do {
-                    $number = InspectionAcceptanceReport::generateNumber();
-                } while (
-                    static::withTrashed()->where('control_no', $number)->exists()
-                    || InspectionAcceptanceReport::where('document_number', $number)->exists()
-                );
-            }
-
-            $locked->forceFill([
-                'control_no' => $number,
-                'iar_no'     => $number,
-                'iar_date'   => $iar?->document_date ?? today(),
-            ])->save();
-
-            // I-update ang existing na IAR para tumugma.
-            $locked->iars()->latest('id')->first()?->save();
-        });
-
-        $this->refresh();
+        $this->forceFill(['control_no' => $number])->save();
     }
 
     /**
@@ -251,11 +237,11 @@ class Delivery extends Model
      * Ilagay sa Delivery Record ang mga document number galing sa mga
      * naka-save na dokumento (para sa "Supporting Documents and Payment").
      *
-     * - IAR No.: ang Control No. (wala kung walang Control No.).
+     * - IAR No.: galing sa naka-save na IAR.
      * - DV: pinakabago ang ginagamit.
      * - RIS, ICS, PAR: lahat ng number, pinaghihiwalay ng kuwit
      *   (dahil puwedeng higit sa isa ang ICS/PAR sa isang delivery).
-     * - iar_date: petsa kung kailan nagkaroon ng IAR No.
+     * - iar_date: petsa kung kailan nagkaroon ng IAR.
      * - Kapag wala pang number ang isang dokumento, hindi ginagalaw ang
      *   kasalukuyang laman ng field.
      */
@@ -281,12 +267,10 @@ class Delivery extends Model
 
         $data = [];
 
-        if ($this->hasControlNo()) {
-            $data['iar_no'] = $this->control_no;
+        if ($iar = $latest('iars')) {
+            $data['iar_no'] = $iar->document_number;
 
-            if (!$this->iar_date) {
-                $data['iar_date'] = today();
-            }
+            $data['iar_date'] = $iar->document_date ?? $this->iar_date ?? today();
         }
 
         if (($ris = $joined('riss')) !== '') {

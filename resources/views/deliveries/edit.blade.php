@@ -437,19 +437,8 @@
 
             <div class="form-grid">
 
-                <div class="field">
-                    <span>Control No.</span>
-                    @if($delivery->control_no)
-                        <input type="text" value="{{ $delivery->control_no }}" readonly>
-                    @else
-                        <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;font-size:14px;cursor:pointer;">
-                        <input type="checkbox" name="assign_control_no" value="1"
-                               style="width:18px;height:18px;min-height:0;"
-                               @checked(old('assign_control_no'))>
-                        Assign Control No. (also serves as IAR No.)
-                    </label>
-                    @endif
-                </div>
+                @include('deliveries.partials.control-no', ['delivery' => $delivery])
+
 
                 <label class="field">
                     <span>PO or Contract No. <span class="req">*</span></span>
@@ -927,12 +916,12 @@
 
                 <label class="field">
                     <span>IAR No.</span>
-                    <input type="text" value="{{ $delivery->iar_no }}" placeholder="Automatically generated once a Control No. is assigned" readonly>
+                    <input type="text" id="iar_no_display" value="{{ $delivery->iar_no }}" placeholder="Automatically generated once a Control No. is entered" readonly>
                 </label>
 
                 <label class="field">
                     <span>IAR Date</span>
-                    <input type="text" value="{{ $delivery->iar_date?->format('M d, Y') }}" placeholder="Automatically generated once a Control No. is assigned" readonly>
+                    <input type="text" value="{{ $delivery->iar_date?->format('M d, Y') }}" placeholder="Automatically generated once a Control No. is entered" readonly>
                 </label>
 
                 <label class="field">

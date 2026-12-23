@@ -529,15 +529,8 @@
 
             <div class="form-grid">
 
-                <div class="field">
-                    <span>Control No.</span>
-                    <label style="display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;font-size:14px;cursor:pointer;">
-                        <input type="checkbox" name="assign_control_no" value="1"
-                               style="width:18px;height:18px;min-height:0;"
-                               @checked(old('assign_control_no'))>
-                        Assign Control No. (also serves as IAR No.)
-                    </label>
-                </div>
+                @include('deliveries.partials.control-no', ['delivery' => null])
+
 
                 <label class="field">
                     <span>PO or Contract No. <span class="req">*</span></span>
@@ -880,12 +873,12 @@
 
                 <label class="field">
                     <span>IAR No.</span>
-                    <input type="text" value="" placeholder="Automatically generated once a Control No. is assigned" readonly>
+                    <input type="text" id="iar_no_display" value="" placeholder="Automatically generated once a Control No. is entered" readonly>
                 </label>
 
                 <label class="field">
                     <span>IAR Date</span>
-                    <input type="text" value="" placeholder="Automatically generated once a Control No. is assigned" readonly>
+                    <input type="text" value="" placeholder="Automatically generated once a Control No. is entered" readonly>
                 </label>
 
                 <label class="field">

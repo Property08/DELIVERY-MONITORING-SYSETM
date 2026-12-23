@@ -994,7 +994,7 @@
                     <i class="fa-solid fa-lock" style="margin-top:3px;"></i>
                     <div>
                         <strong>Create IAR is locked because there is no Control No. yet.</strong><br>
-                        To unlock it, open the Edit page, select the option to assign a Control No., then save.
+                        To unlock it, open the Edit page, enter a Control No., then save.
                         <div style="margin-top:8px;">
                             <a href="{{ route('deliveries.edit', $delivery) }}" class="btn-action btn-edit">
                                 <i class="fa-solid fa-pen"></i> Assign Control No.
