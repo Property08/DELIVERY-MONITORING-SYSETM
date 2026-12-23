@@ -19,11 +19,11 @@ class RequireControlNo
             $delivery = Delivery::findOrFail($delivery);
         }
 
-        abort_unless($delivery->hasControlNo(), 403, 'Wala pang Control No. ang delivery na ito.');
+        abort_unless($delivery->hasControlNo(), 403, 'No control number available.');
 
         // Isang IAR lang bawat Control No.
         if ($request->routeIs('deliveries.iars.create', 'deliveries.iars.store')) {
-            abort_if($delivery->iars()->exists(), 403, 'May IAR na ang delivery na ito.');
+            abort_if($delivery->iars()->exists(), 403, 'An IAR already exists for this delivery.');
         }
 
         return $next($request);

@@ -1151,11 +1151,11 @@ document.addEventListener('DOMContentLoaded', function () {
         let error = '';
 
         if (v && !m) {
-            error = 'Ang format ay YY-NUMBER, hal. 26-001.';
+            error = 'The format is YY-NUMBER, e.g., 26-001.';
         } else if (m) {
             const key = m[1] + '-' + String(Number(m[2])).padStart(3, '0');
             if (usedIar[key] !== undefined) {
-                error = 'Naka-register na ang ' + key + ' (' + usedIar[key] + ').';
+                error = 'Already registered ' + key + ' (' + usedIar[key] + ').';
             }
         }
 
